@@ -1,0 +1,54 @@
+{
+  "info": {
+    "name": "Smart Scheduler",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {"method": "GET", "url": "{{baseUrl}}/healthz"}
+    },
+    {
+      "name": "List Users",
+      "request": {"method": "GET", "url": "{{baseUrl}}/users"}
+    },
+    {
+      "name": "List Events",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/events?user_id={{userId}}&start={{start}}&end={{end}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["events"],
+          "query": [
+            {"key": "user_id", "value": "{{userId}}"},
+            {"key": "start", "value": "{{start}}"},
+            {"key": "end", "value": "{{end}}"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"participants\": [\"{{userId1}}\", \"{{userId2}}\"],\n  \"start\": \"{{start}}\",\n  \"end\": \"{{end}}\",\n  \"duration_min\": 30,\n  \"title\": \"Planning\"\n}"
+        }
+      }
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "userId", "value": ""},
+    {"key": "userId1", "value": ""},
+    {"key": "userId2", "value": ""},
+    {"key": "start", "value": "2025-01-02T08:00:00Z"},
+    {"key": "end", "value": "2025-01-02T17:00:00Z"}
+  ]
+}
+
+
