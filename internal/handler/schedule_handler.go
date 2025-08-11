@@ -19,11 +19,22 @@ func NewScheduleHandler(svc service.SchedulerService) *ScheduleHandler {
 }
 
 type scheduleRequest struct {
-    Participants []string `json:"participants"`
-    Start        string   `json:"start"`   // ISO8601
-    End          string   `json:"end"`     // ISO8601
-    DurationMin  int      `json:"duration_min"`
-    Title        string   `json:"title"`
+    ParticipantIds   []string    `json:"participantIds"`
+    DurationMinutes  int         `json:"durationMinutes"`
+    TimeRange        timeRange   `json:"timeRange"`
+}
+
+type timeRange struct {
+    Start string `json:"start"` // ISO8601
+    End   string `json:"end"`   // ISO8601
+}
+
+type scheduleResponse struct {
+    MeetingId       string   `json:"meetingId"`
+    Title           string   `json:"title"`
+    ParticipantIds  []string `json:"participantIds"`
+    StartTime       string   `json:"startTime"`
+    EndTime         string   `json:"endTime"`
 }
 
 func (h *ScheduleHandler) Schedule(c *gin.Context) {
@@ -32,26 +43,31 @@ func (h *ScheduleHandler) Schedule(c *gin.Context) {
         c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
         return
     }
-    if len(req.Participants) == 0 || req.DurationMin <= 0 || req.Start == "" || req.End == "" {
-        c.JSON(http.StatusBadRequest, gin.H{"error": "participants, start, end, duration_min required"})
+    
+    if len(req.ParticipantIds) == 0 || req.DurationMinutes <= 0 || req.TimeRange.Start == "" || req.TimeRange.End == "" {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "participantIds, durationMinutes, and timeRange are required"})
         return
     }
-    start, err := time.Parse(time.RFC3339, req.Start)
+    
+    start, err := time.Parse(time.RFC3339, req.TimeRange.Start)
     if err != nil {
         c.JSON(http.StatusBadRequest, gin.H{"error": "invalid start time"})
         return
     }
-    end, err := time.Parse(time.RFC3339, req.End)
+    
+    end, err := time.Parse(time.RFC3339, req.TimeRange.End)
     if err != nil {
         c.JSON(http.StatusBadRequest, gin.H{"error": "invalid end time"})
         return
     }
+    
     if !end.After(start) {
         c.JSON(http.StatusBadRequest, gin.H{"error": "invalid time range"})
         return
     }
+    
     var ids []uuid.UUID
-    for _, s := range req.Participants {
+    for _, s := range req.ParticipantIds {
         id, err := uuid.Parse(s)
         if err != nil {
             c.JSON(http.StatusBadRequest, gin.H{"error": "invalid participant id: " + s})
@@ -60,12 +76,21 @@ func (h *ScheduleHandler) Schedule(c *gin.Context) {
         ids = append(ids, id)
     }
 
-    slot, err := h.scheduler.ScheduleMeeting(ids, start.UTC(), end.UTC(), time.Duration(req.DurationMin)*time.Minute, req.Title)
+    slot, err := h.scheduler.ScheduleMeeting(ids, start.UTC(), end.UTC(), time.Duration(req.DurationMinutes)*time.Minute, "New Meeting")
     if err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+        c.JSON(http.StatusConflict, gin.H{"error": "No available time slot found for all participants."})
         return
     }
-    c.JSON(http.StatusOK, slot)
+    
+    response := scheduleResponse{
+        MeetingId:      "meeting-" + uuid.New().String()[:8],
+        Title:          "New Meeting",
+        ParticipantIds: req.ParticipantIds,
+        StartTime:      slot.Start.Format(time.RFC3339),
+        EndTime:        slot.End.Format(time.RFC3339),
+    }
+    
+    c.JSON(http.StatusCreated, response)
 }
 
 
